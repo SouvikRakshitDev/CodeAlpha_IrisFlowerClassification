@@ -1,121 +1,63 @@
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-
+"""CodeAlpha Task 1: classify Iris flowers from the supplied Kaggle CSV."""
 from pathlib import Path
-from sklearn.datasets import load_iris
+
+import matplotlib.pyplot as plt
+import pandas as pd
+from sklearn.metrics import accuracy_score, classification_report, ConfusionMatrixDisplay
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier
-from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    ConfusionMatrixDisplay
-)
+from sklearn.preprocessing import StandardScaler
 
-# Create output folder
-output_dir = Path(__file__).resolve().parent / "images"
-output_dir.mkdir(exist_ok=True)
-
-# Load dataset
-iris = load_iris()
-
-# Create DataFrame
-df = pd.DataFrame(iris.data, columns=iris.feature_names)
-df["species"] = iris.target_names[iris.target]
-
-# Explore dataset
-print("First Five Rows")
+root = Path(__file__).resolve().parent
+images = root / "images"
+images.mkdir(exist_ok=True)
+df = pd.read_csv(root / "Iris.csv")
 print(df.head())
-
-print("\nDataset Information")
-df.info()
-
-print("\nStatistical Summary")
 print(df.describe())
+print("Missing values per column:")
+print(df.isna().sum())
+print(df["Species"].value_counts())
 
-print("\nMissing Values")
-print(df.isnull().sum())
+# Id identifies the row. Only the four measurements should influence distance.
+features = ["SepalLengthCm", "SepalWidthCm", "PetalLengthCm", "PetalWidthCm"]
+X = df[features]
+y = df["Species"].str.removeprefix("Iris-")
+if X.isna().any().any() or y.isna().any():
+    raise ValueError("Please check the CSV for missing measurements or labels.")
 
-print("\nSpecies Count")
-print(df["species"].value_counts())
+fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
+for species, color, marker in zip(sorted(y.unique()), ["#068579", "#db7124", "#5154ad"], ["o", "^", "s"]):
+    group = df[y == species]
+    ax.scatter(group.PetalLengthCm, group.PetalWidthCm, label=species,
+               color=color, marker=marker, alpha=0.75, edgecolors="white", s=60)
+ax.set(xlabel="Petal length (cm)", ylabel="Petal width (cm)", title="Iris species by petal measurements")
+ax.legend()
+fig.savefig(images / "iris_scatter.png", dpi=200)
+plt.close(fig)
 
-# Data visualization
-plt.figure(figsize=(8, 6))
-
-sns.scatterplot(
-    data=df,
-    x="petal length (cm)",
-    y="petal width (cm)",
-    hue="species"
-)
-
-plt.title("Iris Flower Classification")
-plt.tight_layout()
-plt.savefig(output_dir / "iris_scatter.png", dpi=300)
-plt.close()
-
-# Separate features and labels
-X = iris.data
-y = iris.target
-
-# Split dataset
 X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42,
-    stratify=y
+    X, y, test_size=0.2, random_state=42, stratify=y
 )
-
-print("\nTraining Samples:", len(X_train))
-print("Testing Samples:", len(X_test))
-
-# Create KNN model
-model = make_pipeline(
-    StandardScaler(),
-    KNeighborsClassifier(n_neighbors=5)
-)
-
-# Train model
+# Fit the scaler on the training set only.
+model = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=5))
 model.fit(X_train, y_train)
+pred = model.predict(X_test)
+print(f"Training samples: {len(X_train)} | Test samples: {len(X_test)}")
+print(f"Test accuracy: {accuracy_score(y_test, pred):.2%}")
+print(classification_report(y_test, pred))
+results = df.loc[X_test.index, ["Id"]].copy()
+results["Actual"] = y_test
+results["Predicted"] = pred
+results.sort_values("Id").to_csv(root / "test_predictions.csv", index=False)
+print("Misclassified flowers:")
+print(results[results.Actual != results.Predicted])
 
-# Make predictions
-y_pred = model.predict(X_test)
+chart = ConfusionMatrixDisplay.from_predictions(y_test, pred, cmap="Blues", colorbar=False)
+chart.ax_.set_title("Iris classification | 30 test samples")
+chart.figure_.tight_layout()
+chart.figure_.savefig(images / "confusion_matrix.png", dpi=200)
+plt.close(chart.figure_)
 
-# Calculate accuracy
-accuracy = accuracy_score(y_test, y_pred)
-
-print(f"\nModel Accuracy: {accuracy * 100:.2f}%")
-
-# Classification report
-print("\nClassification Report")
-
-print(classification_report(
-    y_test,
-    y_pred,
-    target_names=iris.target_names
-))
-
-# Confusion matrix
-ConfusionMatrixDisplay.from_predictions(
-    y_test,
-    y_pred,
-    display_labels=iris.target_names,
-    cmap="Blues"
-)
-
-plt.title("Confusion Matrix")
-plt.tight_layout()
-plt.savefig(output_dir / "confusion_matrix.png", dpi=300)
-plt.close()
-
-# Predict a flower from example measurements
-new_flower = [[5.1, 3.5, 1.4, 0.2]]
-
-prediction = model.predict(new_flower)
-
-print("Predicted Flower:", iris.target_names[prediction[0]])
-
-print("\nGraphs saved successfully.")
+new_flower = pd.DataFrame([[5.1, 3.5, 1.4, 0.2]], columns=features)
+print("Predicted flower:", model.predict(new_flower)[0])

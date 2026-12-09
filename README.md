@@ -17,13 +17,15 @@ python -m pip install -r requirements.txt
 python iris_classification.py
 ```
 
-The script loads the dataset directly from scikit-learn. No separate CSV download is needed. It prints a dataset summary, a classification report, and an example prediction, then saves two charts in `images/`.
+Keep the included `Iris.csv` beside `iris_classification.py`. The script reads it with pandas and writes all 30 held-out predictions to `test_predictions.csv`. It prints a dataset summary, a classification report, and an example prediction, then saves two charts in `images/`.
 
 ## Dataset and approach
 
-The [Iris dataset](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_iris.html) contains 150 samples, with 50 per species. Each row records sepal length, sepal width, petal length, and petal width in centimeters.
+The [Kaggle Iris dataset linked in CodeAlpha Task 1](https://www.kaggle.com/datasets/saurabh00007/iriscsv) contains 150 samples, with 50 per species. Each row records sepal length, sepal width, petal length, and petal width in centimeters.
 
-1. **Explore the data.** Use pandas to check missing values, summarize measurements, and count samples per species.
+The CSV column `Species` supplies the labels. The row identifier `Id` is used only for tracing results and is excluded from the model. All 150 records are retained. The two errors correspond to IDs 135 and 139.
+
+1. **Explore the data.** Use pandas to check missing values, summarize measurements, and count samples per species. Matplotlib draws both charts.
 2. **Split the samples.** Reserve 120 flowers for training and 30 for testing. A stratified split keeps 10 flowers of each species in the test set. The random seed is 42.
 3. **Scale the features.** A scikit-learn pipeline fits `StandardScaler` on the training data so that measurements with larger numerical ranges do not dominate the distance calculation.
 4. **Classify each flower.** KNN finds the five closest training samples in the scaled feature space. The most common species among those neighbors becomes the prediction.
@@ -55,7 +57,7 @@ Change `new_flower` in `iris_classification.py` and run the script again. Keep t
 
 ```python
 # Sepal length, sepal width, petal length, petal width (cm)
-new_flower = [[5.1, 3.5, 1.4, 0.2]]
+new_flower = pd.DataFrame([[5.1, 3.5, 1.4, 0.2]], columns=features)
 ```
 
 Example output for these measurements:
